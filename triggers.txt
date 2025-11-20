@@ -1,0 +1,110 @@
+DROP TRIGGER IF EXISTS check_budget_limit;
+DELIMITER $$
+
+CREATE TRIGGER check_budget_limit
+AFTER INSERT ON expenses
+FOR EACH ROW
+BEGIN
+    DECLARE total_spent DECIMAL(10,2);
+    DECLARE budget_limit DECIMAL(10,2);
+    DECLARE budget_exists INT;
+
+
+    SELECT COUNT(*) INTO budget_exists
+    FROM budget
+    WHERE user_id = NEW.user_id AND category = NEW.category;
+
+
+    IF budget_exists > 0 THEN
+        SELECT SUM(amount) INTO total_spent
+        FROM expenses
+        WHERE user_id = NEW.user_id AND category = NEW.category;
+
+        SELECT amount INTO budget_limit
+        FROM budget
+        WHERE user_id = NEW.user_id AND category = NEW.category
+        LIMIT 1;
+
+        IF total_spent > budget_limit THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Budget exceeded for this category';
+        END IF;
+    END IF;
+END$$
+
+DELIMITER ;
+
+
+DROP PROCEDURE IF EXISTS process_income;
+DELIMITER $$
+
+CREATE PROCEDURE process_income(
+    IN input_user_id INT, 
+    IN income_amount DECIMAL(10,2), 
+    IN save_percentage DECIMAL(5,2)
+)
+BEGIN
+    DECLARE savings_portion DECIMAL(10,2);
+    SET savings_portion = (income_amount * save_percentage) / 100;
+
+    INSERT INTO income (user_id, source, amount, received_date)
+    VALUES (input_user_id, 'Monthly income', income_amount, CURDATE());
+
+       IF (SELECT COUNT(*) FROM goals WHERE user_id = input_user_id) = 0 THEN
+        INSERT INTO goals (user_id, goal_name, target_amount, saved_amount, deadline)
+        VALUES (
+            input_user_id, 
+            CONCAT('Income Goal - ', DATE_FORMAT(CURDATE(), '%Y-%m-%d')),
+            savings_portion,
+            savings_portion,
+            NULL
+        );
+    END IF;
+
+       INSERT INTO expenses (user_id, category, amount, expense_date, description)
+    VALUES (input_user_id, 'Savings', savings_portion, CURDATE(), 'Saved from income');
+END$$
+DELIMITER ;
+
+
+
+
+
+DROP TRIGGER IF EXISTS update_savings_goal;
+DELIMITER $$
+
+CREATE TRIGGER update_savings_goal
+AFTER INSERT ON expenses
+FOR EACH ROW
+BEGIN
+    DECLARE selected_goal_id INT DEFAULT 0;
+
+    IF NEW.category = 'Savings' THEN
+        -- Safely select a matching goal that is not an Income Goal
+        SELECT goal_id INTO selected_goal_id
+        FROM goals
+        WHERE user_id = NEW.user_id
+          AND goal_name NOT LIKE 'Income Goal - %'
+        ORDER BY deadline ASC
+        LIMIT 1;
+
+ 
+        IF selected_goal_id IS NOT NULL AND selected_goal_id > 0 THEN
+            UPDATE goals
+            SET saved_amount = saved_amount + NEW.amount
+            WHERE goal_id = selected_goal_id;
+        END IF;
+    END IF;
+END$$
+DELIMITER ;
+
+
+CREATE OR REPLACE VIEW category_summary_view AS
+SELECT 
+    b.user_id,
+    b.category,
+    b.amount AS budget_amount,
+    IFNULL(SUM(e.amount), 0) AS spent_amount
+FROM budget b
+LEFT JOIN expenses e ON b.user_id = e.user_id AND b.category = e.category
+GROUP BY b.user_id, b.category, b.amount;

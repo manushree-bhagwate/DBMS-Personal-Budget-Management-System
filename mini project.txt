@@ -1,0 +1,448 @@
+Enter password: ****
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 8
+Server version: 8.0.41 MySQL Community Server - GPL
+
+Copyright (c) 2000, 2025, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql> use personal_budget_management_system;
+Database changed
+mysql> select * from budget;
++-----------+---------+---------------+-----------+---------------------+
+| budget_id | user_id | category      | amount    | created_at          |
++-----------+---------+---------------+-----------+---------------------+
+|         3 |       1 | Food          |  10000.00 | 2025-03-17 23:39:19 |
+|         4 |       2 | Food          |  10000.00 | 2025-03-17 23:42:57 |
+|         5 |       2 | Entertainment |  10000.00 | 2025-03-17 23:43:02 |
+|         6 |       2 | Savings       | 100000.00 | 2025-03-17 23:43:09 |
+|         7 |       3 | Food          |  10000.00 | 2025-03-17 23:44:12 |
+|         8 |       4 | Food          |      2.00 | 2025-03-18 13:32:51 |
+|         9 |       4 | Transport     |   3000.00 | 2025-03-18 13:33:05 |
+|        10 |       5 | Food          |   1000.00 | 2025-03-18 15:06:00 |
++-----------+---------+---------------+-----------+---------------------+
+8 rows in set (0.09 sec)
+
+mysql> select * from users;
+ERROR 1146 (42S02): Table 'personal_budget_management_system.users' doesn't exist
+mysql> select * from user;
++---------+----------------------+--------------------------------------------------------------+-----+------------+
+| user_id | email                | password                                                     | age | phone_no   |
++---------+----------------------+--------------------------------------------------------------+-----+------------+
+|       1 | soumil@gmail.com     | $2b$10$wLKqFMy26kBm1a.nxkFXiOJJuqR08sjmAPY2d/fUtw6b05BWOV2.m |  20 | 1234567890 |
+|       2 | ddeshmukh@gmail.com  | dhruv                                                        |  20 | 9529200856 |
+|       3 | manu_shree@gmail.com | manu                                                         |  20 | 8306634406 |
+|       4 | soumiljha@gmail.com  | carti                                                        |  19 | 1234567890 |
+|       5 | mbhagwate5@gmail.com | 12345                                                        |  75 | 1234567890 |
++---------+----------------------+--------------------------------------------------------------+-----+------------+
+5 rows in set (0.04 sec)
+
+mysql> desc expenses;
++--------------+---------------+------+-----+---------+----------------+
+| Field        | Type          | Null | Key | Default | Extra          |
++--------------+---------------+------+-----+---------+----------------+
+| expense_id   | int           | NO   | PRI | NULL    | auto_increment |
+| user_id      | int           | NO   | MUL | NULL    |                |
+| category     | varchar(100)  | NO   |     | NULL    |                |
+| amount       | decimal(10,2) | NO   |     | NULL    |                |
+| expense_date | date          | NO   |     | NULL    |                |
+| description  | text          | YES  |     | NULL    |                |
++--------------+---------------+------+-----+---------+----------------+
+6 rows in set (0.04 sec)
+
+mysql> ^C
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+2 rows in set (0.00 sec)
+
+mysql> DELIMITER $$
+mysql>
+mysql> CREATE TRIGGER check_budget_limit
+    -> AFTER INSERT ON expenses
+    -> FOR EACH ROW
+    -> BEGIN
+    ->     DECLARE total_spent DECIMAL(10,2);
+    ->     DECLARE budget_limit DECIMAL(10,2);
+    ->
+    ->     SELECT SUM(amount_paid) INTO total_spent
+    ->     FROM expenses
+    ->     WHERE user_id = NEW.user_id;
+    ->
+    ->     SELECT amount_set INTO budget_limit
+    ->     FROM budget
+    ->     WHERE user_id = NEW.user_id;
+    ->
+    ->     IF total_spent > budget_limit THEN
+    ->         SIGNAL SQLSTATE '45000'
+    ->         SET MESSAGE_TEXT = 'Budget exceeded the set limit';
+    ->     END IF;
+    -> END$$
+Query OK, 0 rows affected (0.03 sec)
+
+mysql>
+mysql> DELIMITER ;
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+2 rows in set (0.00 sec)
+
+mysql> drop trigger check_budget_limit;
+Query OK, 0 rows affected (0.02 sec)
+
+mysql> DELIMITER $$
+mysql>
+mysql> CREATE TRIGGER check_budget_limit
+    -> AFTER INSERT ON expenses
+    -> FOR EACH ROW
+    -> BEGIN
+    ->     DECLARE total_spent DECIMAL(10,2);
+    ->     DECLARE budget_limit DECIMAL(10,2);
+    ->
+    ->     SELECT SUM(amount) INTO total_spent
+    ->     FROM expenses
+    ->     WHERE user_id = NEW.user_id;
+    ->
+    ->     SELECT amount INTO budget_limit
+    ->     FROM budget
+    ->     WHERE user_id = NEW.user_id;
+    ->
+    ->     -- Logging can be done here if needed (e.g., insert into a warnings table)
+    ->     -- Or call a stored procedure to flag user
+    ->
+    -> END$$
+Query OK, 0 rows affected (0.01 sec)
+
+mysql>
+mysql> DELIMITER ;
+mysql> DROP TRIGGER check_budget_limit;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> DELIMITER $$
+mysql>
+mysql> CREATE TRIGGER check_budget_limit
+    -> AFTER INSERT ON expenses
+    -> FOR EACH ROW
+    -> BEGIN
+    ->     DECLARE total_spent DECIMAL(10,2);
+    ->     DECLARE budget_limit DECIMAL(10,2);
+    ->
+    ->     SELECT SUM(amount) INTO total_spent
+    ->     FROM expenses
+    ->     WHERE user_id = NEW.user_id AND category = NEW.category;
+    ->
+    ->     SELECT amount INTO budget_limit
+    ->     FROM budget
+    ->     WHERE user_id = NEW.user_id AND category = NEW.category;
+    ->
+    ->     IF total_spent > budget_limit THEN
+    ->         SIGNAL SQLSTATE '45000'
+    ->         SET MESSAGE_TEXT = 'Budget exceeded for this category';
+    ->     END IF;
+    -> END$$
+Query OK, 0 rows affected (0.01 sec)
+
+mysql>
+mysql> DELIMITER ;
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+2 rows in set (0.00 sec)
+
+mysql> desc goals;
++---------------+---------------+------+-----+---------+----------------+
+| Field         | Type          | Null | Key | Default | Extra          |
++---------------+---------------+------+-----+---------+----------------+
+| goal_id       | int           | NO   | PRI | NULL    | auto_increment |
+| user_id       | int           | NO   | MUL | NULL    |                |
+| goal_name     | varchar(255)  | NO   |     | NULL    |                |
+| target_amount | decimal(10,2) | NO   |     | NULL    |                |
+| saved_amount  | decimal(10,2) | YES  |     | 0.00    |                |
+| deadline      | date          | YES  |     | NULL    |                |
++---------------+---------------+------+-----+---------+----------------+
+6 rows in set (0.00 sec)
+
+mysql> show tables;
++---------------------------------------------+
+| Tables_in_personal_budget_management_system |
++---------------------------------------------+
+| budget                                      |
+| expenses                                    |
+| goals                                       |
+| income                                      |
+| user                                        |
++---------------------------------------------+
+5 rows in set (0.02 sec)
+
+mysql> select * from goals;
++---------+---------+-------------------+---------------+--------------+----------+
+| goal_id | user_id | goal_name         | target_amount | saved_amount | deadline |
++---------+---------+-------------------+---------------+--------------+----------+
+|       1 |       2 | Auto-Savings Goal |    1000000.00 |         0.00 | NULL     |
++---------+---------+-------------------+---------------+--------------+----------+
+1 row in set (0.00 sec)
+
+mysql> select * from goals;
++---------+---------+-------------------+---------------+--------------+----------+
+| goal_id | user_id | goal_name         | target_amount | saved_amount | deadline |
++---------+---------+-------------------+---------------+--------------+----------+
+|       1 |       2 | Auto-Savings Goal |    1000000.00 |     50000.00 | NULL     |
++---------+---------+-------------------+---------------+--------------+----------+
+1 row in set (0.00 sec)
+
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
+|          7 |       2 | Transport     |  2000.00 | 2023-10-20   | NULL        |
+|          9 |       2 | Transport     |  1000.00 | 2023-10-20   | NULL        |
+|         12 |       2 | Utilities     |  5000.00 | 2004-04-20   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
+|          7 |       2 | Transport     |  2000.00 | 2023-10-20   | NULL        |
+|          9 |       2 | Transport     |  1000.00 | 2023-10-20   | NULL        |
+|         12 |       2 | Utilities     |  5000.00 | 2004-04-20   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> select * from goals;
++---------+---------+---------------------------+---------------+--------------+----------+
+| goal_id | user_id | goal_name                 | target_amount | saved_amount | deadline |
++---------+---------+---------------------------+---------------+--------------+----------+
+|       1 |       2 | Auto-Savings Goal         |    1000000.00 |     50000.00 | NULL     |
+|       2 |       2 | Auto-created savings goal |      10000.00 |         0.00 | NULL     |
++---------+---------+---------------------------+---------------+--------------+----------+
+2 rows in set (0.00 sec)
+
+mysql> desc goals;
++---------------+---------------+------+-----+---------+----------------+
+| Field         | Type          | Null | Key | Default | Extra          |
++---------------+---------------+------+-----+---------+----------------+
+| goal_id       | int           | NO   | PRI | NULL    | auto_increment |
+| user_id       | int           | NO   | MUL | NULL    |                |
+| goal_name     | varchar(255)  | NO   |     | NULL    |                |
+| target_amount | decimal(10,2) | NO   |     | NULL    |                |
+| saved_amount  | decimal(10,2) | YES  |     | 0.00    |                |
+| deadline      | date          | YES  |     | NULL    |                |
++---------------+---------------+------+-----+---------+----------------+
+6 rows in set (0.01 sec)
+
+mysql> desc expenses;
++--------------+---------------+------+-----+---------+----------------+
+| Field        | Type          | Null | Key | Default | Extra          |
++--------------+---------------+------+-----+---------+----------------+
+| expense_id   | int           | NO   | PRI | NULL    | auto_increment |
+| user_id      | int           | NO   | MUL | NULL    |                |
+| category     | varchar(100)  | NO   |     | NULL    |                |
+| amount       | decimal(10,2) | NO   |     | NULL    |                |
+| expense_date | date          | NO   |     | NULL    |                |
+| description  | text          | YES  |     | NULL    |                |
++--------------+---------------+------+-----+---------+----------------+
+6 rows in set (0.00 sec)
+
+mysql> select * from goals;
++---------+---------+---------------------------+---------------+--------------+----------+
+| goal_id | user_id | goal_name                 | target_amount | saved_amount | deadline |
++---------+---------+---------------------------+---------------+--------------+----------+
+|       1 |       2 | Auto-Savings Goal         |    1000000.00 |     50000.00 | NULL     |
+|       2 |       2 | Auto-created savings goal |      10000.00 |         0.00 | NULL     |
+|       3 |       2 | Auto-created savings goal |     100000.00 |         0.00 | NULL     |
++---------+---------+---------------------------+---------------+--------------+----------+
+3 rows in set (0.00 sec)
+
+mysql> select * from goals;
++---------+---------+---------------------------+---------------+--------------+----------+
+| goal_id | user_id | goal_name                 | target_amount | saved_amount | deadline |
++---------+---------+---------------------------+---------------+--------------+----------+
+|       1 |       2 | Auto-Savings Goal         |    1000000.00 |     50000.00 | NULL     |
+|       2 |       2 | Auto-created savings goal |      10000.00 |         0.00 | NULL     |
+|       3 |       2 | Auto-created savings goal |     100000.00 |         0.00 | NULL     |
++---------+---------+---------------------------+---------------+--------------+----------+
+3 rows in set (0.00 sec)
+
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
+|          7 |       2 | Transport     |  2000.00 | 2023-10-20   | NULL        |
+|          9 |       2 | Transport     |  1000.00 | 2023-10-20   | NULL        |
+|         12 |       2 | Utilities     |  5000.00 | 2004-04-20   | NULL        |
+|         23 |       2 | Healthcare    |   500.00 | 2025-04-28   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+6 rows in set (0.00 sec)
+
+mysql> select * from user;
++---------+----------------------+--------------------------------------------------------------+-----+------------+
+| user_id | email                | password                                                     | age | phone_no   |
++---------+----------------------+--------------------------------------------------------------+-----+------------+
+|       1 | soumil@gmail.com     | $2b$10$wLKqFMy26kBm1a.nxkFXiOJJuqR08sjmAPY2d/fUtw6b05BWOV2.m |  20 | 1234567890 |
+|       2 | ddeshmukh@gmail.com  | dhruv                                                        |  20 | 9529200856 |
+|       3 | manu_shree@gmail.com | manu                                                         |  20 | 8306634406 |
+|       4 | soumiljha@gmail.com  | carti                                                        |  19 | 1234567890 |
+|       5 | mbhagwate5@gmail.com | 12345                                                        |  75 | 1234567890 |
++---------+----------------------+--------------------------------------------------------------+-----+------------+
+5 rows in set (0.00 sec)
+
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
+|          7 |       2 | Transport     |  2000.00 | 2023-10-20   | NULL        |
+|          9 |       2 | Transport     |  1000.00 | 2023-10-20   | NULL        |
+|         12 |       2 | Utilities     |  5000.00 | 2004-04-20   | NULL        |
+|         23 |       2 | Healthcare    |   500.00 | 2025-04-28   | NULL        |
+|         25 |       2 | Healthcare    |  1000.00 | 2025-04-28   | NULL        |
+|         26 |       5 | Savings       |  1000.00 | 2025-04-22   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+8 rows in set (0.00 sec)
+
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
+|          7 |       2 | Transport     |  2000.00 | 2023-10-20   | NULL        |
+|          9 |       2 | Transport     |  1000.00 | 2023-10-20   | NULL        |
+|         12 |       2 | Utilities     |  5000.00 | 2004-04-20   | NULL        |
+|         23 |       2 | Healthcare    |   500.00 | 2025-04-28   | NULL        |
+|         25 |       2 | Healthcare    |  1000.00 | 2025-04-28   | NULL        |
+|         26 |       5 | Savings       |  1000.00 | 2025-04-22   | NULL        |
++------------+---------+---------------+----------+--------------+-------------+
+8 rows in set (0.00 sec)
+
+mysql> desc goals;
++---------------+---------------+------+-----+---------+----------------+
+| Field         | Type          | Null | Key | Default | Extra          |
++---------------+---------------+------+-----+---------+----------------+
+| goal_id       | int           | NO   | PRI | NULL    | auto_increment |
+| user_id       | int           | NO   | MUL | NULL    |                |
+| goal_name     | varchar(255)  | NO   |     | NULL    |                |
+| target_amount | decimal(10,2) | NO   |     | NULL    |                |
+| saved_amount  | decimal(10,2) | YES  |     | 0.00    |                |
+| deadline      | date          | YES  |     | NULL    |                |
++---------------+---------------+------+-----+---------+----------------+
+6 rows in set (0.01 sec)
+
+mysql> desc expenses;
++--------------+---------------+------+-----+---------+----------------+
+| Field        | Type          | Null | Key | Default | Extra          |
++--------------+---------------+------+-----+---------+----------------+
+| expense_id   | int           | NO   | PRI | NULL    | auto_increment |
+| user_id      | int           | NO   | MUL | NULL    |                |
+| category     | varchar(100)  | NO   |     | NULL    |                |
+| amount       | decimal(10,2) | NO   |     | NULL    |                |
+| expense_date | date          | NO   |     | NULL    |                |
+| description  | text          | YES  |     | NULL    |                |
++--------------+---------------+------+-----+---------+----------------+
+6 rows in set (0.00 sec)
+
+mysql> DROP TRIGGER check_budget_limit;
+Query OK, 0 rows affected (0.02 sec)
+
+mysql> DELIMITER $$
+mysql>
+mysql> CREATE TRIGGER check_budget_limit
+    -> AFTER INSERT ON expenses
+    -> FOR EACH ROW
+    -> BEGIN
+    ->     DECLARE total_spent DECIMAL(10,2);
+    ->     DECLARE budget_limit DECIMAL(10,2);
+    ->
+    ->     SELECT SUM(amount) INTO total_spent
+    ->     FROM expenses
+    ->     WHERE user_id = NEW.user_id AND category = NEW.category;
+    ->
+    ->     SELECT amount INTO budget_limit
+    ->     FROM budget
+    ->     WHERE user_id = NEW.user_id AND category = NEW.category
+    ->     LIMIT 1;
+    ->
+    ->     IF total_spent > budget_limit THEN
+    ->         SIGNAL SQLSTATE '45000'
+    ->         SET MESSAGE_TEXT = 'Budget exceeded for this category';
+    ->     END IF;
+    -> END$$
+Query OK, 0 rows affected (0.01 sec)
+
+mysql>
+mysql> DELIMITER ;
+mysql> DELIMITER $$
+mysql>
+mysql> CREATE TRIGGER update_savings_goal
+    -> AFTER INSERT ON expenses
+    -> FOR EACH ROW
+    -> BEGIN
+    ->
+    ->     IF NEW.category = 'Savings' THEN
+    ->         UPDATE goals
+    ->         SET saved_amount = saved_amount + NEW.amount
+    ->         WHERE user_id = NEW.user_id
+    ->         ORDER BY deadline ASC
+    ->         LIMIT 1;
+    ->     END IF;
+    -> END$$
+Query OK, 0 rows affected (0.01 sec)
+
+mysql>
+mysql> DELIMITER ;
+mysql> select * from expenses;
++------------+---------+---------------+----------+--------------+-------------+
+| expense_id | user_id | category      | amount   | expense_date | description |
++------------+---------+---------------+----------+--------------+-------------+
+|          1 |       2 | Entertainment |  5000.00 | 2005-01-01   | bleh        |
+|          2 |       2 | Food          | 20000.00 | 2025-04-19   | NULL        |
+|          7 |       2 | Transport     |  2000.00 | 2023-10-20   | NULL        |
+|          9 |       2 | Transport     |  1000.00 | 2023-10-20   | NULL        |
+|         12 |       2 | Utilities     |  5000.00 | 2004-04-20   | NULL        |
+|         23 |       2 | Healthcare    |   500.00 | 2025-04-28   | NULL        |
+|         25 |       2 | Healthcare    |  1000.00 | 2025-04-28   | NULL        |
+|         26 |       5 | Savings       |  1000.00 | 2025-04-22   | NULL        |
+|         29 |       5 | Savings       |  5000.00 | 2025-04-30   |             |
+|         30 |       5 | Savings       | 20000.00 | 2025-03-30   |             |
++------------+---------+---------------+----------+--------------+-------------+
+10 rows in set (0.00 sec)
+
+mysql> select * from goals;
++---------+---------+---------------------------+---------------+--------------+----------+
+| goal_id | user_id | goal_name                 | target_amount | saved_amount | deadline |
++---------+---------+---------------------------+---------------+--------------+----------+
+|       1 |       2 | Auto-Savings Goal         |    1000000.00 |     50000.00 | NULL     |
+|       2 |       2 | Auto-created savings goal |      10000.00 |         0.00 | NULL     |
+|       3 |       2 | Auto-created savings goal |     100000.00 |         0.00 | NULL     |
+|       4 |       5 | Auto-created savings goal |     100000.00 |     20000.00 | NULL     |
+|       5 |       5 | Auto-created savings goal |    1000000.00 |     25000.00 | NULL     |
++---------+---------+---------------------------+---------------+--------------+----------+
+5 rows in set (0.00 sec)
+
+mysql>
